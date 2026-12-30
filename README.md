@@ -1,90 +1,122 @@
 # AutoReg - InnoWing Booking Bot
 
-AutoReg is an automated booking tool designed for the Inno Wing Machine room booking system. It streamlines the process of reserving equipment like the **ProtoMAX abrasive waterjet** and **CNC milling machine** by automating the form-filling and slot-selection process.
+AutoReg is a local booking tool for the HKU Inno Wing machine room. It shows a
+calendar of free days for the **ProtoMAX abrasive waterjet**, **CNC milling
+machine**, and **Lathe machine**, then registers the selected dates with the
+original Selenium page flow: jump to the date, take the first free slot, fill
+the form, and confirm.
 
-> **Note**: The UI mode is currently in beta. Data retrieval may take some time, and minor bugs may occur.
+Availability is loaded from the YouCanBook.me API. Booking itself still drives
+the live page in Chrome.
 
-## Prerequisites
+## Setup
 
-Before running the bot, ensure you have the following installed:
+Python 3.10+ and Google Chrome are required.
 
-*   **Python 3.10+**
-*   **Google Chrome** (Latest version recommended)
-*   **Git**
-
-## Installation
-
-1.  **Clone the repository**:
-    ```bash
-    git clone -b ui https://github.com/RyanPangSY/00_autoReg.git
-    cd 00_autoReg
-    ```
-
-2.  **Install dependencies**:
-    This project requires `selenium`.
-    ```bash
-    pip install selenium
-    ```
-## Features
-
-*   **Automated Booking**: Automatically navigates the booking site, selects dates/times, and fills user details.
-*   **Graphical User Interface (GUI)**: Easy-to-use calendar interface for selecting booking dates.
-*   **Multi-Machine Support**: Supports both Waterjet and CNC Milling machines.
-*   **Human-like Interaction**: Simulates human mouse movements and clicks to avoid bot detection.
-*   **Headless Mode**: Can run in the background without opening a visible browser window (default). **(Currently Disabled: The bot forces a visible window for stability)**
-
-## Configuration
-
-Create or edit the `userInfo.txt` file in the root directory. This file must contain your booking details in the following format:
-
-```text
-Last Name: Doe
-First Name: John
-Phone Number: 12345678
-Email: john.doe@example.com
-Content: Project Description
-Project: Your Project Name
+```powershell
+.\setup.ps1
 ```
 
-### Multiple User Profiles (Optional)
+Or do the same steps by hand:
 
-To save details for multiple people (or projects), place separate `.txt` files inside the `profiles/` folder (for example, `profiles/Kelvin.txt` and `profiles/Alice.txt`) using the same format as `userInfo.txt`. You can then choose which profile to use from the **User Profile** dropdown in the app window. Click **Refresh** to pick up newly added profile files without restarting.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\pip install -r requirements.txt
+```
+
+## Accounts
+
+Every user has their own account and booking details. The **first registered
+user becomes the admin**.
+
+* **On the web**: start the app, then open `http://127.0.0.1:5000/register`.
+* **From the terminal**:
+
+  ```powershell
+  .\.venv\Scripts\python.exe main.py --add-user alice
+  .\.venv\Scripts\python.exe main.py --list-users
+  .\.venv\Scripts\python.exe main.py --set-admin alice
+  .\.venv\Scripts\python.exe main.py --remove-user alice
+  ```
+
+`data/users.json` stores the accounts. Passwords are hashed. The file is git-ignored.
 
 ## Usage
 
-To start the application with the GUI:
-
-```bash
-python main.py
+```powershell
+.\.venv\Scripts\python.exe main.py
 ```
 
-> **Note**: Headless mode is currently disabled to ensure better compatibility with the booking site's anti-bot measures. The browser window will always open.
+The web UI opens in your browser. As soon as someone opens the site, AutoReg
+starts fetching available dates for every machine in the background. Log in or
+register, pick a machine, click the green days, then Register. **Book ALL
+available slots per date** is on by default; untick it to book only the first
+free slot. While a job runs, the status panel shows per-slot results. **My
+bookings** shows your totals. The admin can read everyone's totals at
+`GET /api/admin/stats`.
 
-### Command Line Arguments
+Use **Profile** to edit booking details or change your password.
 
-You can customize the execution using the following flags:
+### Command line
 
-*   **`-n` or `--non_headless`**: Run the browser in non-headless mode (visible window). **(Currently enforced by default)**
-    ```bash
-    python main.py -n
-    ```
-*   **`-d` or `--debug`**: Disable debug mode (default is enabled).
-    ```bash
-    python main.py -d
-    ```
+```powershell
+.\.venv\Scripts\python.exe main.py --cli
+```
 
-## How to Use the GUI
+`--cli` lists accounts, asks which user to book as, asks that password, then
+asks whether to book every free slot on each date (default yes), and runs the
+same Selenium registration.
 
-1.  Run the script. A calendar window will appear.
-2.  **Select Equipment**: Check the box for the machine you want to book (Waterjet or CNC).
-3.  **Select Dates**: Click on the dates you wish to book in the calendar.
-4.  **Start Booking**: Click the "Start" button (or equivalent) to begin the automation process.
-5.  **Monitor**: The bot will launch Chrome (if `-n` is used) and perform the booking. Check the terminal for logs and status updates.
+## Windows startup
 
-## Troubleshooting
+```powershell
+.\.venv\Scripts\python.exe main.py --install-startup
+```
 
-*   **Captcha/Bot Detection**: The bot includes "human-like" mouse movements to mitigate this. If you see a "Something went wrong" popup, the bot is designed to try refreshing the page. ***The problem cannot be solved, try enter the non_headless `-n` mode.***
+This adds a hidden `AutoReg.vbs` to the Windows Startup folder so the server
+starts at logon on port 5000 and logs to `data/autoreg.log`. A desktop shortcut
+**AutoReg.url** opens the UI. Remove both with:
+
+```powershell
+.\uninstall-startup.ps1
+```
+
+or `python main.py --uninstall-startup`.
+
+## Flags
+
+| Flag | Meaning |
+| --- | --- |
+| `--cli` | Terminal booking flow instead of the web UI |
+| `--port N` | Web UI port (default 5000) |
+| `--no-browser` | Do not auto-open the browser |
+| `-d` / `--debug` | Debug logging, and leave the booking Chrome window open |
+| `--add-user`, `--list-users`, `--remove-user`, `--set-admin` | User management |
+| `--stats` | Print per-user booking stats |
+| `--install-startup` / `--uninstall-startup` | Auto-start at logon |
+| `--background` | Hidden background mode used by the startup entry |
+
+## Folder structure
+
+```text
+main.py                 entry point (web UI by default, --cli for terminal)
+setup.ps1               create .venv and install requirements
+uninstall-startup.ps1   remove Windows startup files
+autoreg/
+  booking.py            original Selenium registration
+  availability.py       YouCanBook.me availability client
+  prefetch.py           background availability cache
+  youcanbook.py         HTTP client for availability / page context
+  webui.py              Flask server: auth, jobs, stats API
+  users.py              account store
+  stats.py              SQLite booking history
+  machines.py           waterjet, CNC, lathe
+  templates/            login, register, calendar, profile
+  static/favicon.ico
+data/                   users.json, autoreg.db, secret.key, logs (git-ignored)
+```
 
 ## Disclaimer
 
-This tool is for educational and personal productivity purposes. Please use it responsibly and adhere to the booking policies of the facility.
+This tool is for educational and personal productivity purposes. Please use it
+responsibly and adhere to the booking policies of the facility.
