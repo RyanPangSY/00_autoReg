@@ -1,7 +1,11 @@
-*.ico
-userInfo.txt
-profiles/
-
-assets/
+.venv/
 __pycache__/
+*.pyc
 .vscode/
+
+data/users.json
+data/users.json.tmp
+data/secret.key
+data/autoreg.db
+data/server.pid
+data/autoreg.log
